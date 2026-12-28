@@ -240,7 +240,6 @@ const RelationshipsBrowserInner = memo(() => {
             <CopyLinkButton subjectId={subjectId} scope={scope} />
             <ActionIcon
               variant="default"
-              color="gray"
               onClick={(e) => {
                 e.stopPropagation()
                 browser.close()
@@ -282,7 +281,6 @@ const TopLeftPanel = ({
               key={'back'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   onStepBack()
@@ -303,7 +301,6 @@ const TopLeftPanel = ({
               key={'forward'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   onStepForward()
@@ -449,7 +446,6 @@ const CopyLinkButton = ({ subjectId, scope }: CopyLinkButtonProps) => {
     <Tooltip label={buttonState.tooltip} withArrow position="top" withinPortal={false}>
       <ActionIcon
         variant="default"
-        color="gray"
         onClick={handleCopy}
         aria-label="Copy relationship URL"
       >

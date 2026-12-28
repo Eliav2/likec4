@@ -11,6 +11,11 @@ import { useEnabledFeatures } from '../../../context'
 import { useDiagram } from '../../../hooks/useDiagram'
 import { useRelationshipsBrowser, useRelationshipsBrowserState } from '../hooks'
 
+const warningTooltip = css({
+  backgroundColor: 'status.warning.filled',
+  color: 'status.warning.filled.text',
+})
+
 type EdgeProps = Pick<RelationshipsBrowserTypes.EdgeProps, 'id' | 'data' | 'selected' | 'selectable'>
 
 /**
@@ -61,8 +66,7 @@ export function RelationshipEdgeLabel({ edgeProps }: { edgeProps: EdgeProps }) {
 
   return (
     <Tooltip
-      color="orange"
-      c={'black'}
+      classNames={{ tooltip: warningTooltip }}
       label="This relationship is not included in the current view"
       // withinPortal={false}
       portalProps={{

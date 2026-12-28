@@ -208,7 +208,6 @@ const RelationshipDetailsInner = memo(() => {
       <Panel position="top-right">
         <ActionIcon
           variant="default"
-          color="gray"
           // color="gray"
           // size={'lg'}
           // data-autofocus
@@ -303,7 +302,6 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
               key={'back'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   historyOps.back()
@@ -324,7 +322,6 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
               key={'forward'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   historyOps.forward()
