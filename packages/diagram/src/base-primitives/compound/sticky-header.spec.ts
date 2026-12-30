@@ -4,7 +4,7 @@
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 import { describe, expect, it } from 'vitest'
-import { HEADER_HEIGHT, headerHeight, stickyHeader } from './sticky-header'
+import { HEADER_HEIGHT, stickyHeader } from './sticky-header'
 
 const viewport = { x: 0, y: 0, width: 1000, height: 800 }
 const TOP = 50
@@ -31,6 +31,7 @@ describe('stickyHeader', () => {
       y: 100,
       width: 1000,
       scale: 1,
+      hiddenTop: 0,
       isOverContent: false,
     })
   })
@@ -41,14 +42,15 @@ describe('stickyHeader', () => {
       y: TOP,
       width: 300,
       scale: 1,
+      hiddenTop: 0,
       isOverContent: true,
     })
   })
 
   it('leaves the view together with the bottom of the compound', () => {
-    expect(stickyHeader({ x: 100, y: -500, width: 300, height: 530 }, viewport, TOP, 1)).toMatchObject({
-      y: 30 - HEADER_HEIGHT,
-      isOverContent: true,
+    expect(stickyHeader({ x: 100, y: -500, width: 300, height: 560 }, viewport, TOP, 1)).toMatchObject({
+      y: 60 - HEADER_HEIGHT,
+      hiddenTop: TOP - (60 - HEADER_HEIGHT),
     })
   })
 
@@ -62,36 +64,48 @@ describe('stickyHeader', () => {
     expect(right.width).toBe(left.width)
   })
 
-  it('does not grow with the zoom when it is over the content', () => {
-    const header = stickyHeader({ x: 100, y: -500, width: 300, height: 5000 }, viewport, TOP, 3)!
-    expect(header).toEqual({ x: 100, y: TOP, width: 300, scale: 1 / 3, isOverContent: true })
-  })
+  describe('when zoomed in', () => {
+    const at = (y: number) => stickyHeader({ x: 100, y, width: 300, height: 5000 }, viewport, TOP, 3)!
 
-  it('keeps its size at its own place', () => {
-    expect(stickyHeader({ x: -500, y: 100, width: 5000, height: 300 }, viewport, TOP, 3)).toMatchObject({
-      y: 100,
-      scale: 1,
-      isOverContent: false,
+    it('does not grow over the content', () => {
+      expect(at(-500)).toMatchObject({ y: TOP, scale: 1 / 3 })
+    })
+
+    it('shrinks while its own place goes above the line', () => {
+      expect(at(TOP - 9)).toMatchObject({ y: TOP, scale: (HEADER_HEIGHT - 9) / HEADER_HEIGHT })
+    })
+
+    it('keeps its size at its own place', () => {
+      expect(stickyHeader({ x: -500, y: 100, width: 5000, height: 300 }, viewport, TOP, 3)).toMatchObject({
+        y: 100,
+        scale: 1,
+        isOverContent: false,
+      })
     })
   })
 
-  it('leaves the view with the bottom of the compound when it is small', () => {
-    expect(stickyHeader({ x: 100, y: -500, width: 300, height: 530 }, viewport, TOP, 3)).toMatchObject({
-      y: 30 - HEADER_HEIGHT / 3,
+  describe('with a nested compound', () => {
+    const parent = { x: -100, y: -500, width: 1200, height: 5000 }
+    const withNested = (y: number, { x = 100, width = 800, height = 1000 } = {}) =>
+      stickyHeader(parent, viewport, TOP, 1, [{ x, y, width, height }])
+
+    it('stays until the nested header comes', () => {
+      expect(withNested(TOP + HEADER_HEIGHT)).toMatchObject({ y: TOP, hiddenTop: 0 })
     })
-  })
-})
 
-describe('headerHeight', () => {
-  it('is the same at any place when not zoomed in', () => {
-    expect(headerHeight(TOP + 100, TOP, 1)).toBe(HEADER_HEIGHT)
-    expect(headerHeight(TOP - 100, TOP, 1)).toBe(HEADER_HEIGHT)
-    expect(headerHeight(TOP - 100, TOP, 0.5)).toBe(HEADER_HEIGHT)
-  })
+    it('is pushed out by the nested header', () => {
+      expect(withNested(TOP + HEADER_HEIGHT - 10)).toMatchObject({ y: TOP - 10, hiddenTop: 10 })
+      expect(withNested(TOP)).toMatchObject({ hiddenTop: HEADER_HEIGHT })
+      expect(withNested(TOP - 500)).toMatchObject({ hiddenTop: HEADER_HEIGHT })
+    })
 
-  it('shrinks while its own place goes above the line', () => {
-    expect(headerHeight(TOP, TOP, 3)).toBe(HEADER_HEIGHT)
-    expect(headerHeight(TOP - 10, TOP, 3)).toBe(HEADER_HEIGHT - 10)
-    expect(headerHeight(TOP - 100, TOP, 3)).toBe(HEADER_HEIGHT / 3)
+    it('is uncovered when the nested compound leaves the view', () => {
+      expect(withNested(TOP + 10 - 1000)).toMatchObject({ y: TOP, hiddenTop: 10 })
+      expect(withNested(TOP - 1000)).toMatchObject({ y: TOP, hiddenTop: 0 })
+    })
+
+    it('stays when the nested compound is only at the side of the view', () => {
+      expect(withNested(TOP - 500, { x: 600, width: 400 })).toMatchObject({ y: TOP, hiddenTop: 0 })
+    })
   })
 })

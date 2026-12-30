@@ -19,32 +19,35 @@ export type StickyHeader = {
    */
   scale: number
   /**
+   * Height of the part that is not visible, because the header of another compound takes its place
+   */
+  hiddenTop: number
+  /**
    * Whether the header left its place at the top of the compound, and covers the content
    */
   isOverContent: boolean
 }
 
 /**
- * Height of the compound header below the `top` line.
- *
- * The header shrinks while its own place goes above the line, so it does not jump from one size to another.
- *
- * @param zoom - stuck headers do not grow with the zoom, several of them would cover the diagram
- */
-export function headerHeight(compoundY: number, top: number, zoom: number): number {
-  return clamp(compoundY + HEADER_HEIGHT - top, { min: HEADER_HEIGHT / Math.max(zoom, 1), max: HEADER_HEIGHT })
-}
-
-/**
  * Place of the compound header, when a part of the compound is out of the view.
  * The header follows the viewport, but never leaves the compound.
+ *
+ * Headers over the content take one row: the header of a nested compound pushes out the header of its parent,
+ * and uncovers it again when the nested compound leaves the view.
  *
  * All values are in flow coordinates.
  *
  * @param top - headers do not go above this line
+ * @param nested - compounds directly inside this one
  * @returns `null` when the header is visible at its own place, or the compound is not visible at all
  */
-export function stickyHeader(compound: BBox, viewport: BBox, top: number, zoom: number): StickyHeader | null {
+export function stickyHeader(
+  compound: BBox,
+  viewport: BBox,
+  top: number,
+  zoom: number,
+  nested: Iterable<BBox> = [],
+): StickyHeader | null {
   const right = compound.x + compound.width,
     bottom = compound.y + compound.height,
     viewportRight = viewport.x + viewport.width,
@@ -58,16 +61,31 @@ export function stickyHeader(compound: BBox, viewport: BBox, top: number, zoom: 
   if (compound.x >= viewport.x && right <= viewportRight && compound.y >= top) {
     return null
   }
-  const height = headerHeight(compound.y, top, zoom)
+  // Does not grow with the zoom, a big header would cover the content
+  const stuckHeight = HEADER_HEIGHT / Math.max(zoom, 1)
+  // Shrinks while its own place goes above the line, so it does not jump from one size to another
+  const height = clamp(compound.y + HEADER_HEIGHT - top, { min: stuckHeight, max: HEADER_HEIGHT })
   const scale = height / HEADER_HEIGHT
   const minWidth = Math.min(MIN_WIDTH * scale, compound.width)
   const x = clamp(viewport.x, { min: compound.x, max: right - minWidth })
-  const y = clamp(top, { min: compound.y, max: Math.max(compound.y, bottom - height) })
-  return {
-    x,
-    y,
-    width: clamp(viewportRight, { min: x + minWidth, max: right }) - x,
-    scale,
-    isOverContent: y > compound.y,
+  const width = clamp(viewportRight, { min: x + minWidth, max: right }) - x
+  if (compound.y >= top) {
+    return { x, y: compound.y, width, scale, hiddenTop: 0, isOverContent: false }
   }
+
+  let y = Math.min(top, bottom - height)
+  let covered = 0
+  const middle = x + width / 2
+  for (const box of nested) {
+    const boxBottom = box.y + box.height
+    if (box.x > middle || box.x + box.width < middle || box.y >= top + height || boxBottom <= top) {
+      continue
+    }
+    if (boxBottom < top + height) {
+      covered = Math.max(covered, boxBottom - top)
+    } else {
+      y = Math.min(y, box.y - height)
+    }
+  }
+  return { x, y, width, scale, hiddenTop: clamp(top - y, { min: covered, max: height }), isOverContent: true }
 }

@@ -282,7 +282,8 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
 
   /**
    * Keep the title and buttons of a compound in the view, when its top, left or right side is out of it.
-   * Over the content they are a small bar, that does not grow when the user zooms in.
+   * Over the content they are one small bar, that does not grow when the user zooms in:
+   * the title of a nested compound pushes out the title of its parent.
    * Applies to diagrams that can be panned, and to the relationship overlays opened from them.
    *
    * @default false

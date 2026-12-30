@@ -3,7 +3,7 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
-import type { ReactFlowState } from '@xyflow/react'
+import type { InternalNode, ReactFlowState } from '@xyflow/react'
 import type { XYDragParams } from '@xyflow/system'
 import type { HTMLAttributes, PropsWithChildren, Ref } from 'react'
 import type { StickyHeaders } from '../../base/StickyHeadersContext'
@@ -15,7 +15,7 @@ import { createContext, useCallback, useContext, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ZIndexes } from '../../base/const'
 import { isZoomTooSmall } from '../../hooks/useXYFlow'
-import { type StickyHeader, HEADER_HEIGHT, headerHeight, stickyHeader } from './sticky-header'
+import { type StickyHeader, HEADER_HEIGHT, stickyHeader } from './sticky-header'
 
 /**
  * Element of the sticky header, `null` while the header is at its own place
@@ -30,22 +30,27 @@ export function CompoundHeaderPart({ children }: PropsWithChildren) {
   return header ? createPortal(children, header) : children
 }
 
-type NodeLookup = ReactFlowState['nodeLookup']
+type NodeLookups = Pick<ReactFlowState, 'nodeLookup' | 'parentLookup'>
 
-/**
- * @param top - line for the header of the outermost compound
- * @returns line below headers of the ancestors, and how many of them there are
- */
-function belowAncestors(nodeLookup: NodeLookup, id: string, top: number, zoom: number): { top: number; level: number } {
-  const parentId = nodeLookup.get(id)?.parentId
-  const parent = parentId && nodeLookup.get(parentId)
-  if (!parent) {
-    return { top, level: 0 }
+function countAncestors({ nodeLookup }: NodeLookups, id: string): number {
+  let count = 0
+  let parentId = nodeLookup.get(id)?.parentId
+  while (parentId) {
+    count++
+    parentId = nodeLookup.get(parentId)?.parentId
   }
-  const line = belowAncestors(nodeLookup, parent.id, top, zoom)
-  return {
-    top: line.top + headerHeight(parent.internals.positionAbsolute.y, line.top, zoom),
-    level: line.level + 1,
+  return count
+}
+
+const boxOf = (node: InternalNode) => ({ ...node.internals.positionAbsolute, ...getNodeDimensions(node) })
+
+function* nestedCompounds({ nodeLookup, parentLookup }: NodeLookups, id: string) {
+  for (const childId of parentLookup.get(id)?.keys() ?? []) {
+    // Nodes in `parentLookup` may have outdated positions
+    const child = parentLookup.has(childId) && nodeLookup.get(childId)
+    if (child) {
+      yield boxOf(child)
+    }
   }
 }
 
@@ -56,8 +61,9 @@ type StickyHeaderState = StickyHeader & { level: number; draggable: boolean }
  */
 function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeaderState | null {
   return useStore(
-    useCallback(({ nodeLookup, nodesDraggable, transform: [tx, ty, zoom], width, height }: ReactFlowState) => {
-      const node = nodeLookup.get(id)
+    useCallback((state: ReactFlowState) => {
+      const { nodesDraggable, transform: [tx, ty, zoom], width, height } = state
+      const node = state.nodeLookup.get(id)
       if (!node || width === 0 || height === 0 || isZoomTooSmall(zoom)) {
         return null
       }
@@ -65,17 +71,17 @@ function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeade
       if (node.dragging && !isShown) {
         return null
       }
-      const line = belowAncestors(nodeLookup, id, (top - ty) / zoom, zoom)
-      const compound = { ...node.internals.positionAbsolute, ...getNodeDimensions(node) }
+      const compound = boxOf(node)
       const header = stickyHeader(
         compound,
         { x: -tx / zoom, y: -ty / zoom, width: width / zoom, height: height / zoom },
-        line.top,
+        (top - ty) / zoom,
         zoom,
+        nestedCompounds(state, id),
       ) ?? (node.dragging
-        ? { x: compound.x, y: compound.y, width: compound.width, scale: 1, isOverContent: false }
+        ? { x: compound.x, y: compound.y, width: compound.width, scale: 1, hiddenTop: 0, isOverContent: false }
         : null)
-      return header && { ...header, level: line.level, draggable: node.draggable ?? nodesDraggable }
+      return header && { ...header, level: countAncestors(state, id), draggable: node.draggable ?? nodesDraggable }
     }, [id, top, isShown]),
     shallowEqual,
   )
@@ -215,11 +221,13 @@ export function CompoundStickyHeader({
       className={cx(className, stickyHeaderCss({ isOverContent: header.isOverContent, selectable, draggable }))}
       style={{
         ...style,
-        // Headers of the ancestors are above
-        zIndex: Math.max(ZIndexes.Max - header.level, ZIndexes.EdgeLabel + 1),
+        // Headers of nested compounds are above
+        zIndex: Math.min(ZIndexes.EdgeLabel + 1 + header.level, ZIndexes.Max),
         width: header.width / header.scale,
         height: HEADER_HEIGHT,
         transform: `translate(${header.x}px, ${header.y}px) scale(${header.scale})`,
+        // Keeps the shadow at the bottom
+        ...header.hiddenTop > 0 && { clipPath: `inset(${header.hiddenTop / header.scale}px 0 -12px)` },
       }}
     />,
     layer,

@@ -4,7 +4,7 @@ import type { BaseNode, BaseNodeProps } from '../base/types'
 import { Builder } from '@likec4/core/builder'
 import { scalar } from '@likec4/core/types'
 import { MantineProvider } from '@mantine/core'
-import { ReactFlowProvider } from '@xyflow/react'
+import { type Node, ReactFlowProvider } from '@xyflow/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
@@ -168,10 +168,10 @@ describe('sticky headers of compounds', () => {
       data,
     } as unknown as BaseNodeProps<BaseNode<RequiredData>>
 
-    const render = (stickyHeaders: StickyHeaders | null, position = node.position) =>
+    const render = (stickyHeaders: StickyHeaders | null, position = node.position, nested: Node[] = []) =>
       renderToStaticMarkup(
         <ReactFlowProvider
-          initialNodes={[{ ...node, position }]}
+          initialNodes={[{ ...node, position }, ...nested]}
           initialEdges={[]}
           initialWidth={800}
           initialHeight={600}>
@@ -199,6 +199,16 @@ describe('sticky headers of compounds', () => {
       const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -100 })
       expect(html).toContain('data-testid="portal"')
       expect(html).toContain('translate(10px, 50px)')
+    })
+
+    it('are pushed out by the header of a nested compound', () => {
+      const nested = { ...node, id: 'system.api', parentId: 'system', position: { x: 10, y: 300 } }
+      const leaf = { ...node, id: 'system.api.db', parentId: 'system.api', position: { x: 10, y: 50 } }
+      const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -280 }, [
+        nested,
+        leaf,
+      ])
+      expect(html).toContain('clip-path:inset(36px')
     })
   })
 })
