@@ -20,7 +20,7 @@ import { shallowEqual } from 'fast-equals'
 import { useRef } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
-import { IS_SERVER } from '../base/const'
+import { IS_SERVER, TopPanelsHeight } from '../base/const'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -233,6 +233,7 @@ export function LikeC4DiagramXYFlow({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       stickyHeaders={enableStickyCompoundHeaders}
+      stickyHeadersTop={enableControls ? TopPanelsHeight : 0}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}
